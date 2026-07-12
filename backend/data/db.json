@@ -1,0 +1,101 @@
+{
+  "products": [
+    {
+      "name": "BPC-157 (Body Protection Compound)",
+      "description": "High-purity BPC-157 peptide (5mg vial). Renowned for its exceptional regenerative properties, gut health support, ligament and tendon healing, and joint recovery acceleration.",
+      "price": 110,
+      "image_url": "https://images.unsplash.com/photo-1581091226825-a6a2a5aee158?auto=format&fit=crop&q=80&w=600",
+      "is_best_selling": true,
+      "is_discounted": false,
+      "category": "Healing & Recovery",
+      "stock": 25,
+      "id": 1,
+      "created_at": "2026-07-10T19:11:45.539Z"
+    },
+    {
+      "name": "TB-500 (Thymosin Beta-4)",
+      "description": "Premium Thymosin Beta-4 peptide (5mg vial). Promotes cellular healing, muscle recovery, tissue repair, and supports flexibility and joint inflammation reduction.",
+      "price": 120,
+      "image_url": "https://images.unsplash.com/photo-1576086213369-97a306d36557?auto=format&fit=crop&q=80&w=600",
+      "is_best_selling": true,
+      "is_discounted": true,
+      "discount_price": 105,
+      "category": "Healing & Recovery",
+      "stock": 18,
+      "id": 2,
+      "created_at": "2026-07-10T19:11:45.540Z"
+    },
+    {
+      "name": "CJC-1295 + Ipamorelin Blend",
+      "description": "Perfect synergy combination vial (5mg/5mg). Highly sought after for its anti-aging properties, natural growth hormone support, metabolic improvement, and enhanced sleep quality.",
+      "price": 145,
+      "image_url": "https://images.unsplash.com/photo-1532187863486-abf9d39d66e8?auto=format&fit=crop&q=80&w=600",
+      "is_best_selling": true,
+      "is_discounted": false,
+      "category": "Anti-Aging & Wellness",
+      "stock": 30,
+      "id": 3,
+      "created_at": "2026-07-10T19:11:45.540Z"
+    },
+    {
+      "name": "Melanotan II (Sunsation Peptide)",
+      "description": "Ultra-pure Melanotan II (10mg vial). Promotes skin pigmentation tanning, increases melanin production, and provides protective UV defense for fair skin types.",
+      "price": 95,
+      "image_url": "https://images.unsplash.com/photo-1612817288484-6f916006741a?auto=format&fit=crop&q=80&w=600",
+      "is_best_selling": false,
+      "is_discounted": true,
+      "discount_price": 85,
+      "category": "Aesthetics",
+      "stock": 15,
+      "id": 4,
+      "created_at": "2026-07-10T19:11:45.540Z"
+    },
+    {
+      "name": "Semaglutide Peptide",
+      "description": "Advanced metabolic regulator and GLP-1 receptor agonist peptide (5mg vial). Highly requested for blood sugar regulation, healthy metabolic balance, and sustained appetite control.",
+      "price": 180,
+      "image_url": "https://images.unsplash.com/photo-1584017911766-d451b3d0e843?auto=format&fit=crop&q=80&w=600",
+      "is_best_selling": true,
+      "is_discounted": false,
+      "category": "Metabolic Support",
+      "stock": 12,
+      "id": 5,
+      "created_at": "2026-07-10T19:11:45.540Z"
+    },
+    {
+      "name": "AOD-9604 (Anti-Obesity Drug)",
+      "description": "Advanced lipolytic fragment peptide (5mg vial). Stimulates fat metabolism and fat breakdown (lipolysis) without affecting insulin levels or blood sugar.",
+      "price": 125,
+      "image_url": "https://images.unsplash.com/photo-1581091226825-a6a2a5aee158?auto=format&fit=crop&q=80&w=600",
+      "is_best_selling": false,
+      "is_discounted": false,
+      "category": "Metabolic Support",
+      "stock": 20,
+      "id": 6,
+      "created_at": "2026-07-10T19:11:45.540Z"
+    }
+  ],
+  "orders": [],
+  "order_items": [],
+  "activities": [
+    {
+      "id": 1,
+      "type": "system_init",
+      "description": "Glow State Peptides database initialized with premium seed products.",
+      "created_at": "2026-07-10T19:11:45.540Z"
+    },
+    {
+      "id": 2,
+      "type": "admin_login",
+      "description": "Admin user 'admin' successfully authenticated.",
+      "created_at": "2026-07-11T20:41:43.883Z"
+    }
+  ],
+  "admin_users": [
+    {
+      "id": 1,
+      "username": "admin",
+      "password_hash": "$2b$10$.0fFAM/N4D8CaLf3dUNKvOGbKZKy9NnOzwGM7FKeTteOx9912EeTy"
+    }
+  ]
+}
