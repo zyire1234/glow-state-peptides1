@@ -1,6 +1,5 @@
 import express from 'express';
 import path from 'path';
-import { fileURLToPath } from 'url';
 import crypto from 'crypto';
 import { createServer as createViteServer } from 'vite';
 import { db } from './db';
@@ -8,9 +7,8 @@ import { sendAdminOrderNotification, sendCustomerOrderConfirmation, sendAdminSta
 
 const app = express();
 
-// Get __dirname for ES modules
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
+// FIX: Use process.cwd() instead of fileURLToPath for Render/Railway
+const __dirname = process.cwd();
 
 // Render/Railway assigns the port dynamically via process.env.PORT
 const PORT = Number(process.env.PORT) || 3000;
@@ -253,8 +251,8 @@ app.get('/api/email-preview', requireAdmin, async (req, res) => {
   try {
     const activities = await db.getActivities();
     const emails = activities
-    .filter(act => act.type === 'email_sent')
-    .map(act => {
+   .filter(act => act.type === 'email_sent')
+   .map(act => {
         try {
           const parsed = JSON.parse(act.description);
           return { id: act.id, created_at: act.created_at,...parsed };
@@ -262,7 +260,7 @@ app.get('/api/email-preview', requireAdmin, async (req, res) => {
           return null;
         }
       })
-    .filter(e => e!== null);
+   .filter(e => e!== null);
     res.json(emails);
   } catch (err: any) {
     res.status(500).json({ error: 'Failed to fetch email logs.', details: err.message });
@@ -280,7 +278,7 @@ async function startServer() {
     app.use(vite.middlewares);
     console.log('Server is running in development mode with Vite middleware.');
   } else {
-    const distPath = path.join(__dirname, 'dist'); // FIXED: was process.cwd()
+    const distPath = path.join(__dirname, 'dist');
     app.use(express.static(distPath));
     app.get('*', (req, res) => {
       res.sendFile(path.join(distPath, 'index.html'));
