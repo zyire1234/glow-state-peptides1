@@ -1,6 +1,5 @@
 import express from 'express';
 import path from 'path';
-import fs from 'fs';
 import crypto from 'crypto';
 import { createServer as createViteServer } from 'vite';
 import { db } from './db';
@@ -8,7 +7,7 @@ import { sendAdminOrderNotification, sendCustomerOrderConfirmation, sendAdminSta
 
 const app = express();
 
-// FIX: Use process.cwd() instead of fileURLToPath for Render/Railway
+// FIX: Use process.cwd() for Render/Railway
 const __dirname = process.cwd();
 
 // Render/Railway assigns the port dynamically via process.env.PORT
@@ -62,8 +61,6 @@ const requireAdmin = async (req: express.Request, res: express.Response, next: e
 };
 
 // --- API ENDPOINTS ---
-
-// 1. Admin Authentication
 app.post('/api/auth/login', async (req, res) => {
   const { username, password } = req.body;
   if (!username ||!password) {
@@ -101,7 +98,6 @@ app.post('/api/auth/logout', async (req, res) => {
   res.json({ loggedOut: true });
 });
 
-// 2. Products Catalog API
 app.get('/api/products', async (req, res) => {
   try {
     const products = await db.getProducts();
@@ -132,12 +128,7 @@ app.post('/api/products', requireAdmin, async (req, res) => {
     return;
   }
   try {
-    const newProduct = await db.addProduct({
-      name, description, price: Number(price), image_url,
-      is_best_selling:!!is_best_selling, is_discounted:!!is_discounted,
-      discount_price: discount_price? Number(discount_price) : undefined,
-      category, stock: Number(stock)
-    });
+    const newProduct = await db.addProduct({ name, description, price: Number(price), image_url, is_best_selling:!!is_best_selling, is_discounted:!!is_discounted, discount_price: discount_price? Number(discount_price) : undefined, category, stock: Number(stock) });
     res.status(201).json(newProduct);
   } catch (err: any) {
     res.status(500).json({ error: 'Failed to create product.', details: err.message });
@@ -148,16 +139,7 @@ app.put('/api/products/:id', requireAdmin, async (req, res) => {
   const id = parseInt(req.params.id);
   const { name, description, price, image_url, is_best_selling, is_discounted, discount_price, category, stock } = req.body;
   try {
-    const updated = await db.updateProduct(id, {
-      name, description,
-      price: price!== undefined? Number(price) : undefined,
-      image_url,
-      is_best_selling: is_best_selling!== undefined?!!is_best_selling : undefined,
-      is_discounted: is_discounted!== undefined?!!is_discounted : undefined,
-      discount_price: discount_price!== undefined? (discount_price? Number(discount_price) : null as any) : undefined,
-      category,
-      stock: stock!== undefined? Number(stock) : undefined
-    });
+    const updated = await db.updateProduct(id, { name, description, price: price!== undefined? Number(price) : undefined, image_url, is_best_selling: is_best_selling!== undefined?!!is_best_selling : undefined, is_discounted: is_discounted!== undefined?!!is_discounted : undefined, discount_price: discount_price!== undefined? (discount_price? Number(discount_price) : null as any) : undefined, category, stock: stock!== undefined? Number(stock) : undefined });
     if (!updated) {
       res.status(404).json({ error: 'Product not found.' });
       return;
@@ -182,7 +164,6 @@ app.delete('/api/products/:id', requireAdmin, async (req, res) => {
   }
 });
 
-// 3. Order Requests API
 app.post('/api/orders', async (req, res) => {
   const { customer_name, customer_email, customer_address, payment_method, total_amount, items } = req.body;
   if (!customer_name ||!customer_email ||!customer_address ||!payment_method || total_amount === undefined ||!items ||!Array.isArray(items) || items.length === 0) {
@@ -190,15 +171,7 @@ app.post('/api/orders', async (req, res) => {
     return;
   }
   try {
-    const newOrder = await db.createOrder(
-      { customer_name, customer_email, customer_address, payment_method, total_amount: Number(total_amount) },
-      items.map(item => ({
-        product_id: Number(item.product_id),
-        product_name: item.product_name,
-        quantity: Number(item.quantity),
-        price: Number(item.price)
-      }))
-    );
+    const newOrder = await db.createOrder( { customer_name, customer_email, customer_address, payment_method, total_amount: Number(total_amount) }, items.map(item => ({ product_id: Number(item.product_id), product_name: item.product_name, quantity: Number(item.quantity), price: Number(item.price) })) );
     await sendAdminOrderNotification(newOrder, newOrder.items || []);
     await sendCustomerOrderConfirmation(newOrder, newOrder.items || []);
     res.status(201).json(newOrder);
@@ -237,7 +210,6 @@ app.put('/api/orders/:id/status', requireAdmin, async (req, res) => {
   }
 });
 
-// 4. Activity Logs
 app.get('/api/activities', requireAdmin, async (req, res) => {
   try {
     const logs = await db.getActivities();
@@ -247,13 +219,12 @@ app.get('/api/activities', requireAdmin, async (req, res) => {
   }
 });
 
-// 5. Email preview
 app.get('/api/email-preview', requireAdmin, async (req, res) => {
   try {
     const activities = await db.getActivities();
     const emails = activities
-     .filter(act => act.type === 'email_sent')
-     .map(act => {
+    .filter(act => act.type === 'email_sent')
+    .map(act => {
         try {
           const parsed = JSON.parse(act.description);
           return { id: act.id, created_at: act.created_at,...parsed };
@@ -261,7 +232,7 @@ app.get('/api/email-preview', requireAdmin, async (req, res) => {
           return null;
         }
       })
-     .filter(e => e!== null);
+    .filter(e => e!== null);
     res.json(emails);
   } catch (err: any) {
     res.status(500).json({ error: 'Failed to fetch email logs.', details: err.message });
@@ -272,15 +243,15 @@ app.get('/api/email-preview', requireAdmin, async (req, res) => {
 async function startServer() {
   if (process.env.NODE_ENV!== 'production') {
     const vite = await createViteServer({
-      configFile: path.resolve(__dirname, '..', 'vite.config.ts'), // FIX: go up 1 level for vite.config
+      configFile: path.resolve(__dirname, '..', 'vite.config.ts'),
       server: { middlewareMode: true },
       appType: 'spa'
     });
     app.use(vite.middlewares);
     console.log('Server is running in development mode with Vite middleware.');
   } else {
-    // FIX: We are in /backend so go up 2 levels to reach /dist
-    const distPath = path.join(__dirname, '..', '..', 'dist');
+    // FIX: We are in /backend so go up 1 level to reach /dist
+    const distPath = path.join(__dirname, '..', 'dist');
     console.log('Serving static files from:', distPath);
 
     app.use(express.static(distPath));
