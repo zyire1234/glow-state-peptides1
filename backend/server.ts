@@ -1,5 +1,6 @@
 import express from 'express';
 import path from 'path';
+import { fileURLToPath } from 'url';
 import crypto from 'crypto';
 import { createServer as createViteServer } from 'vite';
 import { db } from './db';
@@ -7,7 +8,11 @@ import { sendAdminOrderNotification, sendCustomerOrderConfirmation, sendAdminSta
 
 const app = express();
 
-// Railway assigns the port dynamically via process.env.PORT
+// Get __dirname for ES modules
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+// Render/Railway assigns the port dynamically via process.env.PORT
 const PORT = Number(process.env.PORT) || 3000;
 
 app.use(express.json());
@@ -248,8 +253,8 @@ app.get('/api/email-preview', requireAdmin, async (req, res) => {
   try {
     const activities = await db.getActivities();
     const emails = activities
-     .filter(act => act.type === 'email_sent')
-     .map(act => {
+    .filter(act => act.type === 'email_sent')
+    .map(act => {
         try {
           const parsed = JSON.parse(act.description);
           return { id: act.id, created_at: act.created_at,...parsed };
@@ -257,7 +262,7 @@ app.get('/api/email-preview', requireAdmin, async (req, res) => {
           return null;
         }
       })
-     .filter(e => e!== null);
+    .filter(e => e!== null);
     res.json(emails);
   } catch (err: any) {
     res.status(500).json({ error: 'Failed to fetch email logs.', details: err.message });
@@ -268,14 +273,14 @@ app.get('/api/email-preview', requireAdmin, async (req, res) => {
 async function startServer() {
   if (process.env.NODE_ENV!== 'production') {
     const vite = await createViteServer({
-      configFile: path.resolve(process.cwd(), 'vite.config.ts'),
+      configFile: path.resolve(__dirname, 'vite.config.ts'),
       server: { middlewareMode: true },
       appType: 'spa'
     });
     app.use(vite.middlewares);
     console.log('Server is running in development mode with Vite middleware.');
   } else {
-    const distPath = path.join(process.cwd(), 'dist');
+    const distPath = path.join(__dirname, 'dist'); // FIXED: was process.cwd()
     app.use(express.static(distPath));
     app.get('*', (req, res) => {
       res.sendFile(path.join(distPath, 'index.html'));
@@ -283,7 +288,6 @@ async function startServer() {
     console.log('Server is running in production mode serving static frontend build.');
   }
 
-  // THE FIX FOR RAILWAY: use process.env.PORT and '0.0.0.0'
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`Server running on port ${PORT}`);
   });
