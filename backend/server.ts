@@ -1,5 +1,6 @@
 import express from 'express';
 import path from 'path';
+import fs from 'fs';
 import crypto from 'crypto';
 import { createServer as createViteServer } from 'vite';
 import { db } from './db';
@@ -61,6 +62,7 @@ const requireAdmin = async (req: express.Request, res: express.Response, next: e
 };
 
 // --- API ENDPOINTS ---
+
 // 1. Admin Authentication
 app.post('/api/auth/login', async (req, res) => {
   const { username, password } = req.body;
@@ -131,15 +133,10 @@ app.post('/api/products', requireAdmin, async (req, res) => {
   }
   try {
     const newProduct = await db.addProduct({
-      name,
-      description,
-      price: Number(price),
-      image_url,
-      is_best_selling:!!is_best_selling,
-      is_discounted:!!is_discounted,
+      name, description, price: Number(price), image_url,
+      is_best_selling:!!is_best_selling, is_discounted:!!is_discounted,
       discount_price: discount_price? Number(discount_price) : undefined,
-      category,
-      stock: Number(stock)
+      category, stock: Number(stock)
     });
     res.status(201).json(newProduct);
   } catch (err: any) {
@@ -152,8 +149,7 @@ app.put('/api/products/:id', requireAdmin, async (req, res) => {
   const { name, description, price, image_url, is_best_selling, is_discounted, discount_price, category, stock } = req.body;
   try {
     const updated = await db.updateProduct(id, {
-      name,
-      description,
+      name, description,
       price: price!== undefined? Number(price) : undefined,
       image_url,
       is_best_selling: is_best_selling!== undefined?!!is_best_selling : undefined,
@@ -196,7 +192,12 @@ app.post('/api/orders', async (req, res) => {
   try {
     const newOrder = await db.createOrder(
       { customer_name, customer_email, customer_address, payment_method, total_amount: Number(total_amount) },
-      items.map(item => ({ product_id: Number(item.product_id), product_name: item.product_name, quantity: Number(item.quantity), price: Number(item.price) }))
+      items.map(item => ({
+        product_id: Number(item.product_id),
+        product_name: item.product_name,
+        quantity: Number(item.quantity),
+        price: Number(item.price)
+      }))
     );
     await sendAdminOrderNotification(newOrder, newOrder.items || []);
     await sendCustomerOrderConfirmation(newOrder, newOrder.items || []);
@@ -251,8 +252,8 @@ app.get('/api/email-preview', requireAdmin, async (req, res) => {
   try {
     const activities = await db.getActivities();
     const emails = activities
-   .filter(act => act.type === 'email_sent')
-   .map(act => {
+     .filter(act => act.type === 'email_sent')
+     .map(act => {
         try {
           const parsed = JSON.parse(act.description);
           return { id: act.id, created_at: act.created_at,...parsed };
@@ -260,7 +261,7 @@ app.get('/api/email-preview', requireAdmin, async (req, res) => {
           return null;
         }
       })
-   .filter(e => e!== null);
+     .filter(e => e!== null);
     res.json(emails);
   } catch (err: any) {
     res.status(500).json({ error: 'Failed to fetch email logs.', details: err.message });
@@ -271,14 +272,17 @@ app.get('/api/email-preview', requireAdmin, async (req, res) => {
 async function startServer() {
   if (process.env.NODE_ENV!== 'production') {
     const vite = await createViteServer({
-      configFile: path.resolve(__dirname, 'vite.config.ts'),
+      configFile: path.resolve(__dirname, '..', 'vite.config.ts'), // FIX: go up 1 level for vite.config
       server: { middlewareMode: true },
       appType: 'spa'
     });
     app.use(vite.middlewares);
     console.log('Server is running in development mode with Vite middleware.');
   } else {
-    const distPath = path.join(__dirname, 'dist');
+    // FIX: We are in /backend so go up 2 levels to reach /dist
+    const distPath = path.join(__dirname, '..', '..', 'dist');
+    console.log('Serving static files from:', distPath);
+
     app.use(express.static(distPath));
     app.get('*', (req, res) => {
       res.sendFile(path.join(distPath, 'index.html'));
