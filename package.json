@@ -4,10 +4,10 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "tsx server.ts",
-    "build": "vite build --outDir dist && esbuild server.ts --bundle --platform=node --format=cjs --packages=external --sourcemap --outfile=dist/server.cjs",
-    "start": "node dist/server.cjs",
-    "clean": "rm -rf dist",
+    "dev": "tsx backend/server.ts",
+    "build": "vite build --outDir dist && esbuild backend/server.ts --bundle --platform=node --format=cjs --packages=external --sourcemap --outfile=backend/dist/server.cjs",
+    "start": "node backend/dist/server.cjs",
+    "clean": "rm -rf dist backend/dist",
     "lint": "tsc --noEmit"
   },
   "dependencies": {
