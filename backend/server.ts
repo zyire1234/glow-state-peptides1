@@ -7,19 +7,12 @@ import { sendAdminOrderNotification, sendCustomerOrderConfirmation, sendAdminSta
 
 const app = express();
 
-// Railway (and most hosts) assign the port dynamically via process.env.PORT.
-// Hardcoding 3000 means the app listens on a port nothing is forwarded to.
+// Railway assigns the port dynamically via process.env.PORT
 const PORT = Number(process.env.PORT) || 3000;
 
 app.use(express.json());
 
 // --- Security Middleware ---
-// The previous version used a single hardcoded token ('glow-state-admin-session-token-2026')
-// that was visible to anyone reading the source (e.g. on a public GitHub repo), granting
-// permanent admin access with no login required. This version issues a random session
-// token on successful login, stored server-side with an expiry, and requires a real
-// credential check every time a session is created.
-
 interface AdminSession {
   username: string;
   expiresAt: number;
@@ -28,7 +21,7 @@ interface AdminSession {
 const SESSION_TTL_MS = 4 * 60 * 60 * 1000; // 4 hours
 const adminSessions = new Map<string, AdminSession>();
 
-// Periodically clear expired sessions so the map doesn't grow unbounded.
+// Clear expired sessions
 setInterval(() => {
   const now = Date.now();
   for (const [token, session] of adminSessions.entries()) {
@@ -55,7 +48,7 @@ function getSession(token: string | undefined): AdminSession | undefined {
 
 const requireAdmin = async (req: express.Request, res: express.Response, next: express.NextFunction) => {
   const authHeader = req.headers.authorization;
-  const token = authHeader && authHeader.startsWith('Bearer ') ? authHeader.split(' ')[1] : undefined;
+  const token = authHeader && authHeader.startsWith('Bearer ')? authHeader.split(' ')[1] : undefined;
   const session = getSession(token);
 
   if (!session) {
@@ -71,7 +64,7 @@ const requireAdmin = async (req: express.Request, res: express.Response, next: e
 app.post('/api/auth/login', async (req, res) => {
   const { username, password } = req.body;
 
-  if (!username || !password) {
+  if (!username ||!password) {
     res.status(400).json({ error: 'Username and password are required.' });
     return;
   }
@@ -91,7 +84,7 @@ app.post('/api/auth/login', async (req, res) => {
 
 app.get('/api/auth/me', async (req, res) => {
   const authHeader = req.headers.authorization;
-  const token = authHeader && authHeader.startsWith('Bearer ') ? authHeader.split(' ')[1] : undefined;
+  const token = authHeader && authHeader.startsWith('Bearer ')? authHeader.split(' ')[1] : undefined;
   const session = getSession(token);
 
   if (session) {
@@ -103,7 +96,7 @@ app.get('/api/auth/me', async (req, res) => {
 
 app.post('/api/auth/logout', async (req, res) => {
   const authHeader = req.headers.authorization;
-  const token = authHeader && authHeader.startsWith('Bearer ') ? authHeader.split(' ')[1] : undefined;
+  const token = authHeader && authHeader.startsWith('Bearer ')? authHeader.split(' ')[1] : undefined;
   if (token) adminSessions.delete(token);
   res.json({ loggedOut: true });
 });
@@ -135,22 +128,17 @@ app.get('/api/products/:id', async (req, res) => {
 app.post('/api/products', requireAdmin, async (req, res) => {
   const { name, description, price, image_url, is_best_selling, is_discounted, discount_price, category, stock } = req.body;
 
-  if (!name || !description || price === undefined || !image_url || !category || stock === undefined) {
-    res.status(400).json({ error: 'All product details are required (name, description, price, image_url, category, stock).' });
+  if (!name ||!description || price === undefined ||!image_url ||!category || stock === undefined) {
+    res.status(400).json({ error: 'All product details are required.' });
     return;
   }
 
   try {
     const newProduct = await db.addProduct({
-      name,
-      description,
-      price: Number(price),
-      image_url,
-      is_best_selling: !!is_best_selling,
-      is_discounted: !!is_discounted,
-      discount_price: discount_price ? Number(discount_price) : undefined,
-      category,
-      stock: Number(stock)
+      name, description, price: Number(price), image_url,
+      is_best_selling:!!is_best_selling, is_discounted:!!is_discounted,
+      discount_price: discount_price? Number(discount_price) : undefined,
+      category, stock: Number(stock)
     });
     res.status(201).json(newProduct);
   } catch (err: any) {
@@ -164,15 +152,11 @@ app.put('/api/products/:id', requireAdmin, async (req, res) => {
 
   try {
     const updated = await db.updateProduct(id, {
-      name,
-      description,
-      price: price !== undefined ? Number(price) : undefined,
-      image_url,
-      is_best_selling: is_best_selling !== undefined ? !!is_best_selling : undefined,
-      is_discounted: is_discounted !== undefined ? !!is_discounted : undefined,
-      discount_price: discount_price !== undefined ? (discount_price ? Number(discount_price) : null as any) : undefined,
-      category,
-      stock: stock !== undefined ? Number(stock) : undefined
+      name, description, price: price!== undefined? Number(price) : undefined,
+      image_url, is_best_selling: is_best_selling!== undefined?!!is_best_selling : undefined,
+      is_discounted: is_discounted!== undefined?!!is_discounted : undefined,
+      discount_price: discount_price!== undefined? (discount_price? Number(discount_price) : null as any) : undefined,
+      category, stock: stock!== undefined? Number(stock) : undefined
     });
 
     if (!updated) {
@@ -199,28 +183,24 @@ app.delete('/api/products/:id', requireAdmin, async (req, res) => {
   }
 });
 
-// 3. Order Requests API (Public POST, Admin GET/PUT)
+// 3. Order Requests API
 app.post('/api/orders', async (req, res) => {
   const { customer_name, customer_email, customer_address, payment_method, total_amount, items } = req.body;
 
-  if (!customer_name || !customer_email || !customer_address || !payment_method || total_amount === undefined || !items || !Array.isArray(items) || items.length === 0) {
-    res.status(400).json({ error: 'Missing required order fields (customer_name, customer_email, customer_address, payment_method, total_amount, items).' });
+  if (!customer_name ||!customer_email ||!customer_address ||!payment_method || total_amount === undefined ||!items ||!Array.isArray(items) || items.length === 0) {
+    res.status(400).json({ error: 'Missing required order fields.' });
     return;
   }
 
   try {
-    // 1. Save order to DB
     const newOrder = await db.createOrder(
       { customer_name, customer_email, customer_address, payment_method, total_amount: Number(total_amount) },
       items.map(item => ({
-        product_id: Number(item.product_id),
-        product_name: item.product_name,
-        quantity: Number(item.quantity),
-        price: Number(item.price)
+        product_id: Number(item.product_id), product_name: item.product_name,
+        quantity: Number(item.quantity), price: Number(item.price)
       }))
     );
 
-    // 2. Dispatch simulated notifications
     await sendAdminOrderNotification(newOrder, newOrder.items || []);
     await sendCustomerOrderConfirmation(newOrder, newOrder.items || []);
 
@@ -255,17 +235,14 @@ app.put('/api/orders/:id/status', requireAdmin, async (req, res) => {
       res.status(404).json({ error: 'Order not found.' });
       return;
     }
-
-    // Alert admin of activity status update
     await sendAdminStatusUpdateNotification(updated, `Status updated to ${status}`);
-
     res.json(updated);
   } catch (err: any) {
     res.status(500).json({ error: 'Failed to update order status.', details: err.message });
   }
 });
 
-// 4. Activity Logs (Admin Secured)
+// 4. Activity Logs
 app.get('/api/activities', requireAdmin, async (req, res) => {
   try {
     const logs = await db.getActivities();
@@ -275,25 +252,21 @@ app.get('/api/activities', requireAdmin, async (req, res) => {
   }
 });
 
-// 5. Admin Email preview/simulator (Secured)
+// 5. Email preview
 app.get('/api/email-preview', requireAdmin, async (req, res) => {
   try {
     const activities = await db.getActivities();
     const emails = activities
-      .filter(act => act.type === 'email_sent')
-      .map(act => {
+     .filter(act => act.type === 'email_sent')
+     .map(act => {
         try {
           const parsed = JSON.parse(act.description);
-          return {
-            id: act.id,
-            created_at: act.created_at,
-            ...parsed
-          };
+          return { id: act.id, created_at: act.created_at,...parsed };
         } catch {
           return null;
         }
       })
-      .filter(e => e !== null);
+     .filter(e => e!== null);
     res.json(emails);
   } catch (err: any) {
     res.status(500).json({ error: 'Failed to fetch email logs.', details: err.message });
@@ -301,9 +274,8 @@ app.get('/api/email-preview', requireAdmin, async (req, res) => {
 });
 
 // --- VITE DEV AND STATICS SETUP ---
-
 async function startServer() {
-  if (process.env.NODE_ENV !== 'production') {
+  if (process.env.NODE_ENV!== 'production') {
     const vite = await createViteServer({
       configFile: path.resolve(process.cwd(), 'vite.config.ts'),
       server: { middlewareMode: true },
