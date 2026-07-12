@@ -1,20 +1,64 @@
 import express from 'express';
 import path from 'path';
+import crypto from 'crypto';
 import { createServer as createViteServer } from 'vite';
 import { db } from './db';
 import { sendAdminOrderNotification, sendCustomerOrderConfirmation, sendAdminStatusUpdateNotification } from './email';
 
 const app = express();
-const PORT = 3000;
+
+// Railway (and most hosts) assign the port dynamically via process.env.PORT.
+// Hardcoding 3000 means the app listens on a port nothing is forwarded to.
+const PORT = Number(process.env.PORT) || 3000;
 
 app.use(express.json());
 
 // --- Security Middleware ---
-const ADMIN_TOKEN = 'glow-state-admin-session-token-2026';
+// The previous version used a single hardcoded token ('glow-state-admin-session-token-2026')
+// that was visible to anyone reading the source (e.g. on a public GitHub repo), granting
+// permanent admin access with no login required. This version issues a random session
+// token on successful login, stored server-side with an expiry, and requires a real
+// credential check every time a session is created.
+
+interface AdminSession {
+  username: string;
+  expiresAt: number;
+}
+
+const SESSION_TTL_MS = 4 * 60 * 60 * 1000; // 4 hours
+const adminSessions = new Map<string, AdminSession>();
+
+// Periodically clear expired sessions so the map doesn't grow unbounded.
+setInterval(() => {
+  const now = Date.now();
+  for (const [token, session] of adminSessions.entries()) {
+    if (session.expiresAt < now) adminSessions.delete(token);
+  }
+}, 15 * 60 * 1000).unref();
+
+function issueSessionToken(username: string): string {
+  const token = crypto.randomBytes(32).toString('hex');
+  adminSessions.set(token, { username, expiresAt: Date.now() + SESSION_TTL_MS });
+  return token;
+}
+
+function getSession(token: string | undefined): AdminSession | undefined {
+  if (!token) return undefined;
+  const session = adminSessions.get(token);
+  if (!session) return undefined;
+  if (session.expiresAt < Date.now()) {
+    adminSessions.delete(token);
+    return undefined;
+  }
+  return session;
+}
 
 const requireAdmin = async (req: express.Request, res: express.Response, next: express.NextFunction) => {
   const authHeader = req.headers.authorization;
-  if (!authHeader || !authHeader.startsWith('Bearer ') || authHeader.split(' ')[1] !== ADMIN_TOKEN) {
+  const token = authHeader && authHeader.startsWith('Bearer ') ? authHeader.split(' ')[1] : undefined;
+  const session = getSession(token);
+
+  if (!session) {
     res.status(401).json({ error: 'Unauthorized administrative access.' });
     return;
   }
@@ -26,7 +70,7 @@ const requireAdmin = async (req: express.Request, res: express.Response, next: e
 // 1. Admin Authentication
 app.post('/api/auth/login', async (req, res) => {
   const { username, password } = req.body;
-  
+
   if (!username || !password) {
     res.status(400).json({ error: 'Username and password are required.' });
     return;
@@ -35,7 +79,8 @@ app.post('/api/auth/login', async (req, res) => {
   try {
     const isValid = await db.validateAdmin(username, password);
     if (isValid) {
-      res.json({ token: ADMIN_TOKEN, username });
+      const token = issueSessionToken(username);
+      res.json({ token, username });
     } else {
       res.status(401).json({ error: 'Invalid admin username or password.' });
     }
@@ -46,11 +91,21 @@ app.post('/api/auth/login', async (req, res) => {
 
 app.get('/api/auth/me', async (req, res) => {
   const authHeader = req.headers.authorization;
-  if (authHeader && authHeader.startsWith('Bearer ') && authHeader.split(' ')[1] === ADMIN_TOKEN) {
-    res.json({ username: 'admin', authorized: true });
+  const token = authHeader && authHeader.startsWith('Bearer ') ? authHeader.split(' ')[1] : undefined;
+  const session = getSession(token);
+
+  if (session) {
+    res.json({ username: session.username, authorized: true });
   } else {
     res.status(401).json({ authorized: false });
   }
+});
+
+app.post('/api/auth/logout', async (req, res) => {
+  const authHeader = req.headers.authorization;
+  const token = authHeader && authHeader.startsWith('Bearer ') ? authHeader.split(' ')[1] : undefined;
+  if (token) adminSessions.delete(token);
+  res.json({ loggedOut: true });
 });
 
 // 2. Products Catalog API
