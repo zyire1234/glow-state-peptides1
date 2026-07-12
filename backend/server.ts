@@ -50,7 +50,6 @@ const requireAdmin = async (req: express.Request, res: express.Response, next: e
   const authHeader = req.headers.authorization;
   const token = authHeader && authHeader.startsWith('Bearer ')? authHeader.split(' ')[1] : undefined;
   const session = getSession(token);
-
   if (!session) {
     res.status(401).json({ error: 'Unauthorized administrative access.' });
     return;
@@ -59,16 +58,13 @@ const requireAdmin = async (req: express.Request, res: express.Response, next: e
 };
 
 // --- API ENDPOINTS ---
-
 // 1. Admin Authentication
 app.post('/api/auth/login', async (req, res) => {
   const { username, password } = req.body;
-
   if (!username ||!password) {
     res.status(400).json({ error: 'Username and password are required.' });
     return;
   }
-
   try {
     const isValid = await db.validateAdmin(username, password);
     if (isValid) {
@@ -86,7 +82,6 @@ app.get('/api/auth/me', async (req, res) => {
   const authHeader = req.headers.authorization;
   const token = authHeader && authHeader.startsWith('Bearer ')? authHeader.split(' ')[1] : undefined;
   const session = getSession(token);
-
   if (session) {
     res.json({ username: session.username, authorized: true });
   } else {
@@ -127,18 +122,21 @@ app.get('/api/products/:id', async (req, res) => {
 
 app.post('/api/products', requireAdmin, async (req, res) => {
   const { name, description, price, image_url, is_best_selling, is_discounted, discount_price, category, stock } = req.body;
-
   if (!name ||!description || price === undefined ||!image_url ||!category || stock === undefined) {
     res.status(400).json({ error: 'All product details are required.' });
     return;
   }
-
   try {
     const newProduct = await db.addProduct({
-      name, description, price: Number(price), image_url,
-      is_best_selling:!!is_best_selling, is_discounted:!!is_discounted,
+      name,
+      description,
+      price: Number(price),
+      image_url,
+      is_best_selling:!!is_best_selling,
+      is_discounted:!!is_discounted,
       discount_price: discount_price? Number(discount_price) : undefined,
-      category, stock: Number(stock)
+      category,
+      stock: Number(stock)
     });
     res.status(201).json(newProduct);
   } catch (err: any) {
@@ -149,16 +147,18 @@ app.post('/api/products', requireAdmin, async (req, res) => {
 app.put('/api/products/:id', requireAdmin, async (req, res) => {
   const id = parseInt(req.params.id);
   const { name, description, price, image_url, is_best_selling, is_discounted, discount_price, category, stock } = req.body;
-
   try {
     const updated = await db.updateProduct(id, {
-      name, description, price: price!== undefined? Number(price) : undefined,
-      image_url, is_best_selling: is_best_selling!== undefined?!!is_best_selling : undefined,
+      name,
+      description,
+      price: price!== undefined? Number(price) : undefined,
+      image_url,
+      is_best_selling: is_best_selling!== undefined?!!is_best_selling : undefined,
       is_discounted: is_discounted!== undefined?!!is_discounted : undefined,
       discount_price: discount_price!== undefined? (discount_price? Number(discount_price) : null as any) : undefined,
-      category, stock: stock!== undefined? Number(stock) : undefined
+      category,
+      stock: stock!== undefined? Number(stock) : undefined
     });
-
     if (!updated) {
       res.status(404).json({ error: 'Product not found.' });
       return;
@@ -186,24 +186,17 @@ app.delete('/api/products/:id', requireAdmin, async (req, res) => {
 // 3. Order Requests API
 app.post('/api/orders', async (req, res) => {
   const { customer_name, customer_email, customer_address, payment_method, total_amount, items } = req.body;
-
   if (!customer_name ||!customer_email ||!customer_address ||!payment_method || total_amount === undefined ||!items ||!Array.isArray(items) || items.length === 0) {
     res.status(400).json({ error: 'Missing required order fields.' });
     return;
   }
-
   try {
     const newOrder = await db.createOrder(
       { customer_name, customer_email, customer_address, payment_method, total_amount: Number(total_amount) },
-      items.map(item => ({
-        product_id: Number(item.product_id), product_name: item.product_name,
-        quantity: Number(item.quantity), price: Number(item.price)
-      }))
+      items.map(item => ({ product_id: Number(item.product_id), product_name: item.product_name, quantity: Number(item.quantity), price: Number(item.price) }))
     );
-
     await sendAdminOrderNotification(newOrder, newOrder.items || []);
     await sendCustomerOrderConfirmation(newOrder, newOrder.items || []);
-
     res.status(201).json(newOrder);
   } catch (err: any) {
     console.error('Order request error:', err);
@@ -223,12 +216,10 @@ app.get('/api/orders', requireAdmin, async (req, res) => {
 app.put('/api/orders/:id/status', requireAdmin, async (req, res) => {
   const id = parseInt(req.params.id);
   const { status } = req.body;
-
   if (!status) {
     res.status(400).json({ error: 'Status is required.' });
     return;
   }
-
   try {
     const updated = await db.updateOrderStatus(id, status);
     if (!updated) {
@@ -292,8 +283,9 @@ async function startServer() {
     console.log('Server is running in production mode serving static frontend build.');
   }
 
+  // THE FIX FOR RAILWAY: use process.env.PORT and '0.0.0.0'
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`Server running on http://0.0.0.0:${PORT}`);
+    console.log(`Server running on port ${PORT}`);
   });
 }
 
